@@ -6095,7 +6095,13 @@ __device__ __forceinline__ int nib_mask(uint32_t n) {
     const uint32_t b = __umul24(n & 0xFu, 0x204081u) & 0x01010101u;
     return (int) ((b << 8) - b);
 }
-template<int TY, int SG> struct DotG;
+template<int TY, int SG> struct DotG {
+    // Primary stub: CUDA <12.8 may still instantiate the discarded
+    // if constexpr (!kSplit) branch inside device lambdas (Cadia nvcc 12.0).
+    // Split formats never call this at runtime.
+    __device__ static __forceinline__ float f(const void*, const block_q8_1*, int, int,
+                                             const uint32_t* = nullptr) { return 0.0f; }
+};
 template<int SG> struct DotG<22, SG> { __device__ static __forceinline__ float f(const void* vbq, const block_q8_1* bq8_1, int kbx, int iqs,
                                                       const uint64_t* grid) {
     const block_iq2_s* bq2 = (const block_iq2_s*) vbq + kbx;
