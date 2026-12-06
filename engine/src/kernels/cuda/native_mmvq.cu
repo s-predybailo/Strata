@@ -57,6 +57,15 @@
 #include <cstdio>
 #include <vector>
 
+#if !defined(STRATA_MAXNREG)
+#  if defined(__CUDACC__) && (__CUDACC_VER_MAJOR__ > 12 || (__CUDACC_VER_MAJOR__ == 12 && __CUDACC_VER_MINOR__ >= 8))
+#    define STRATA_MAXNREG(n) __maxnreg__(n)
+#  else
+#    define STRATA_MAXNREG(n) /* CUDA < 12.8: no __maxnreg__ (Cadia sm75 / toolkit 12.0) */
+#  endif
+#endif
+
+
 namespace strata::kernels {
 
 bool rdna_q6k_enabled();
@@ -1837,7 +1846,7 @@ bool q8_v70_pair_launch(const Q80Block* w1, const Q80Block* w2, const Q81Block* 
 #endif
 #if !defined(__HIPCC__)
 template<int NC, int R>
-__global__ void __maxnreg__(64) w2_q80_2048(
+__global__ void STRATA_MAXNREG(64) w2_q80_2048(
         const Q80Block* __restrict__ w, const Q81Block* __restrict__ x,
         float* __restrict__ y, int nout) {
     using F = SmallTraits<Q80Block, 8>;
@@ -2656,7 +2665,7 @@ int il_pf_for(int type, int ncols, int n_out, int* rows) {
 // one (type, columns, rows) launch: today's kernel, or the variant il_pf_for names for a type that has them
 #if !defined(__HIPCC__)
 template<class I, int NC>
-__global__ void __maxnreg__(80) w2_il_2048(
+__global__ void STRATA_MAXNREG(80) w2_il_2048(
         const typename I::F::Block* __restrict__ w, const int* xq,
         const float* xd, float* __restrict__ y, int nout) {
     using F = typename I::F;
