@@ -43,6 +43,18 @@
 #include <tuple>
 #include <type_traits>
 
+/* Cadia sm75 / CUDA 12.0: nvcc mishandles if constexpr discard inside device
+   lambdas when native_gu_fused_kernel<TG,512> is instantiated; those 512-thread
+   tiles are only measured on sm_86/89/120 anyway. Keep NT=256 path. */
+#if !defined(STRATA_CUDA_HAS_NT512_FUSED)
+#  if defined(__CUDACC__) && (__CUDACC_VER_MAJOR__ > 12 || (__CUDACC_VER_MAJOR__ == 12 && __CUDACC_VER_MINOR__ >= 8))
+#    define STRATA_CUDA_HAS_NT512_FUSED 1
+#  else
+#    define STRATA_CUDA_HAS_NT512_FUSED 0
+#  endif
+#endif
+
+
 namespace strata::kernels {
 namespace {
 
@@ -7435,6 +7447,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                                                                 || L.gu_type == 14
 #endif
                                                                 );   // K-quant / Q8_0 gate-up of Qwen4's width: 16 warps a block (STRATA_GU_NT512=1)
+#if STRATA_CUDA_HAS_NT512_FUSED
         if (nt512) {
             switch (L.gu_type) {
                 case 8:  native_gu_fused_kernel<8, 512><<<gl, 512, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
@@ -7450,6 +7463,7 @@ void native_expert_grouped(const NativeExpertLayout& L, const unsigned long long
                 default: break;
             }
         } else
+#endif
         switch (L.gu_type) {
             case 8:  native_gu_fused_kernel<8><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
             case 10: native_gu_fused_kernel<10><<<gl, 256, sh, s>>>(grp_ptr, grp_start, n_groups, ent_tok, X, L, hq); break;
